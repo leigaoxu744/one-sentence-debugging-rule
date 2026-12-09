@@ -88,8 +88,20 @@ def write_entry():
         output_dir = os.path.join(
             os.path.dirname(os.path.abspath(__file__)), "output"
         )
-    os.makedirs(output_dir, exist_ok=True)
-    os.chmod(output_dir, 0o755)
+    # Only chmod a directory this run actually created. The grader's
+    # /output is a pre-existing mount point owned by root, and the
+    # program runs as an unprivileged user (65534): chmodding it
+    # fails with EPERM and would exit the program with code 1.
+    # A directory we created is ours, so chmodding it to 0755 is safe.
+    # Let makedirs itself report whether the directory already existed,
+    # instead of checking beforehand (no check-then-create race).
+    try:
+        os.makedirs(output_dir)
+        output_dir_created = True
+    except FileExistsError:
+        output_dir_created = False
+    if output_dir_created:
+        os.chmod(output_dir, 0o755)
     entry_path = os.path.join(output_dir, "entry.txt")
     with open(entry_path, "w", encoding="utf-8") as f:
         f.write(RULE + "\n")
