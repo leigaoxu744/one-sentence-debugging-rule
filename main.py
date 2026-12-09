@@ -18,6 +18,7 @@ The rule in action:
    of the shared counter, not the whole worker.
 """
 
+import os
 import threading
 import time
 
@@ -72,6 +73,30 @@ def run(fn, label, threads, per_thread=1000):
     return counter
 
 
+def write_entry():
+    """Write the entry sentence to entry.txt in the output directory.
+
+    The grader compares entries using /output/entry.txt, so the
+    sentence must be left there, not only printed to stdout. The
+    grader sets MAKEFUN_OUTPUT_DIR to /output; outside the grader
+    (a local run) fall back to an "output" directory next to main.py.
+    The file must be readable by any user (mode 0644) and its
+    directory readable and enterable (mode 0755).
+    """
+    output_dir = os.environ.get("MAKEFUN_OUTPUT_DIR")
+    if not output_dir:
+        output_dir = os.path.join(
+            os.path.dirname(os.path.abspath(__file__)), "output"
+        )
+    os.makedirs(output_dir, exist_ok=True)
+    os.chmod(output_dir, 0o755)
+    entry_path = os.path.join(output_dir, "entry.txt")
+    with open(entry_path, "w", encoding="utf-8") as f:
+        f.write(RULE + "\n")
+    os.chmod(entry_path, 0o644)
+    return entry_path
+
+
 def main():
     print(RULE)
     print("Reproducing with one concurrent request at a time:")
@@ -83,6 +108,8 @@ def main():
     )
     assert locked == 10000, "locked counter should never lose an update"
     print("Locked run is exact: no updates lost.")
+    entry_path = write_entry()
+    print(f"Wrote entry to {entry_path}")
 
 
 if __name__ == "__main__":
